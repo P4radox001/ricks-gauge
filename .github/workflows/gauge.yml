@@ -1,0 +1,29 @@
+# Measure every clip in clips/ with ricks-clips-checker; results come back as the "gauge" artifact.
+name: gauge
+on:
+  push:
+    branches: [gauge]
+  workflow_dispatch:
+
+jobs:
+  gauge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - run: git clone -q --depth 1 https://github.com/Beerwerd/ricks-clips-checker.git rcc
+      - run: pip install -q -r rcc/requirements.txt openai-whisper
+      - run: python rcc/scripts/transcribe.py --check
+      - name: measure + compare
+        run: |
+          for v in clips/*.mp4; do
+            s=$(basename "$v" .mp4)
+            python rcc/scripts/measure.py "$v" --out "gauge/$s" --transcribe --jobs 4
+            python rcc/scripts/compare.py "gauge/$s"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: gauge, path: gauge/, retention-days: 7 }
